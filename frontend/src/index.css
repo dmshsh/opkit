@@ -353,6 +353,27 @@ body {
   background: var(--accent-hover);
 }
 
+.btn-edit {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.btn-edit:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .btn-delete {
   background: transparent;
   color: var(--text-muted);
@@ -372,4 +393,15 @@ body {
 .btn-delete:hover {
   border-color: var(--danger);
   color: var(--danger);
+}
+
+.task-card--editing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input--sm {
+  padding: 6px 10px;
+  font-size: 13px;
 }

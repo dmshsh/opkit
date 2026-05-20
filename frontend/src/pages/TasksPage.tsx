@@ -23,12 +23,19 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   DONE: 'Done',
 };
 
+interface EditState {
+  id: string;
+  title: string;
+  description: string;
+}
+
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [creating, setCreating] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
+  const [editing, setEditing] = useState<EditState | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const { token, logout } = useAuth();
   const navigate = useNavigate();
@@ -98,6 +105,29 @@ export default function TasksPage() {
     api.delete(`/tasks/${id}`);
   };
 
+  const startEdit = (task: Task) => {
+    setEditing({ id: task.id, title: task.title, description: task.description ?? '' });
+  };
+
+  const cancelEdit = () => setEditing(null);
+
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing || !editing.title.trim()) return;
+    await api.patch(`/tasks/${editing.id}`, {
+      title: editing.title.trim(),
+      description: editing.description.trim() || null,
+    });
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === editing.id
+          ? { ...t, title: editing.title.trim(), description: editing.description.trim() || null }
+          : t,
+      ),
+    );
+    setEditing(null);
+  };
+
   const tasksByStatus = (status: TaskStatus) =>
     tasks.filter((t) => t.status === status);
 
@@ -106,10 +136,7 @@ export default function TasksPage() {
       <header className="header">
         <span className="header-logo">OpKit</span>
         <div className="header-right">
-          <span className={`ws-badge ${wsConnected ? 'connected' : 'disconnected'}`}>
-            {wsConnected ? 'Live' : 'Offline'}
-          </span>
-          <button
+<button
             className="btn-logout"
             onClick={() => {
               logout();
@@ -150,32 +177,63 @@ export default function TasksPage() {
               <span className="column-count">{tasksByStatus(col.status).length}</span>
             </div>
             <div className="task-list">
-              {tasksByStatus(col.status).map((task) => (
-                <div key={task.id} className="task-card">
-                  <p className="task-title">{task.title}</p>
-                  {task.description && (
-                    <p className="task-desc">{task.description}</p>
-                  )}
-                  <div className="task-actions">
-                    {NEXT_STATUS[task.status] && (
-                      <button
-                        className="btn-advance"
-                        onClick={() => handleAdvance(task)}
-                        title={`Move to ${STATUS_LABEL[NEXT_STATUS[task.status]!]}`}
-                      >
-                        {STATUS_LABEL[NEXT_STATUS[task.status]!]} &rarr;
+              {tasksByStatus(col.status).map((task) =>
+                editing?.id === task.id ? (
+                  <form key={task.id} className="task-card task-card--editing" onSubmit={saveEdit}>
+                    <input
+                      className="input input--sm"
+                      value={editing.title}
+                      onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                      required
+                      autoFocus
+                    />
+                    <input
+                      className="input input--sm"
+                      placeholder="Description (optional)"
+                      value={editing.description}
+                      onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                    />
+                    <div className="task-actions">
+                      <button type="submit" className="btn-advance">Save</button>
+                      <button type="button" className="btn-delete" onClick={cancelEdit} title="Cancel">
+                        &times;
                       </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div key={task.id} className="task-card">
+                    <p className="task-title">{task.title}</p>
+                    {task.description && (
+                      <p className="task-desc">{task.description}</p>
                     )}
-                    <button
-                      className="btn-delete"
-                      onClick={() => handleDelete(task.id)}
-                      title="Delete task"
-                    >
-                      &times;
-                    </button>
+                    <div className="task-actions">
+                      {NEXT_STATUS[task.status] && (
+                        <button
+                          className="btn-advance"
+                          onClick={() => handleAdvance(task)}
+                          title={`Move to ${STATUS_LABEL[NEXT_STATUS[task.status]!]}`}
+                        >
+                          {STATUS_LABEL[NEXT_STATUS[task.status]!]} &rarr;
+                        </button>
+                      )}
+                      <button
+                        className="btn-edit"
+                        onClick={() => startEdit(task)}
+                        title="Edit task"
+                      >
+                        ✎
+                      </button>
+                      <button
+                        className="btn-delete"
+                        onClick={() => handleDelete(task.id)}
+                        title="Delete task"
+                      >
+                        &times;
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ),
+              )}
               {tasksByStatus(col.status).length === 0 && (
                 <p className="empty-col">No tasks</p>
               )}
